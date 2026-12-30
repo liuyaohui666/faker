@@ -25,6 +25,8 @@ from unittest.mock import patch
 
 import pytest
 
+from freezegun import freeze_time
+
 from faker import Faker, exceptions
 from faker.contrib.pytest.plugin import DEFAULT_LOCALE, DEFAULT_SEED
 
@@ -265,6 +267,38 @@ class TestMiscProvider:
                 # Verify compression type used
                 for info in zip_handle.infolist():
                     assert info.compress_type == compress_type
+
+    @pytest.mark.parametrize(
+        "provider,compression",
+        [
+            ("zip", None),
+            ("zip", "deflate"),
+            ("zip", "bzip2"),
+            ("zip", "lzma"),
+            ("tar", None),
+            ("tar", "gz"),
+            ("tar", "bz2"),
+            ("tar", "xz"),
+        ],
+    )
+    def test_seeded_archive_is_independent_of_wall_clock(self, faker, provider, compression):
+        def archive(seed=1234):
+            faker.seed_instance(seed)
+            return getattr(faker, provider)(
+                uncompressed_size=64,
+                num_files=2,
+                min_file_size=16,
+                compression=compression,
+            )
+
+        with freeze_time("2020-01-01 12:34:56"):
+            first = archive()
+        with freeze_time("2025-06-15 20:10:12"):
+            second = archive()
+            different_seed = archive(4321)
+
+        assert first == second
+        assert second != different_seed
 
     def test_tar_invalid_file(self, faker):
         with pytest.raises(ValueError):

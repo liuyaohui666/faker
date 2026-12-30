@@ -1,4 +1,5 @@
 import csv
+import gzip
 import hashlib
 import io
 import json
@@ -9,6 +10,7 @@ import tarfile
 import uuid
 import zipfile
 
+from contextlib import ExitStack
 from json import JSONEncoder
 from typing import Any, Callable, Dict, List, Literal, Optional, Sequence, Set, Tuple, Type, Union, overload
 
@@ -346,6 +348,8 @@ class Provider(BaseProvider):
     ) -> bytes:
         """Generate a bytes object containing a random valid zip archive file.
 
+        If Faker is seeded, file timestamps are fixed to make the archive reproducible.
+
         The number and sizes of files contained inside the resulting archive can be controlled
         using the following arguments:
 
@@ -400,7 +404,11 @@ class Provider(BaseProvider):
                     file_size = remaining_size
 
                 data = self.generator.binary(file_size)
-                zip_handle.writestr(filename, data)
+                if self.generator._is_seeded:
+                    # ZipInfo uses the ZIP epoch rather than the current wall clock.
+                    zip_handle.writestr(zipfile.ZipInfo(filename), data, compress_type=compression_)
+                else:
+                    zip_handle.writestr(filename, data)
         return zip_buffer.getvalue()
 
     def tar(
@@ -411,6 +419,8 @@ class Provider(BaseProvider):
         compression: Optional[str] = None,
     ) -> bytes:
         """Generate a bytes object containing a random valid tar file.
+
+        If Faker is seeded, the gzip header timestamp is fixed to make the archive reproducible.
 
         The number and sizes of files contained inside the resulting archive can be controlled
         using the following arguments:
@@ -453,7 +463,13 @@ class Provider(BaseProvider):
 
         tar_buffer = io.BytesIO()
         remaining_size = uncompressed_size
-        with tarfile.open(mode=mode, fileobj=tar_buffer) as tar_handle:
+        with ExitStack() as stack:
+            if mode == "w|gz" and self.generator._is_seeded:
+                # tarfile's stream gzip writer always uses the current wall clock.
+                compressed = stack.enter_context(gzip.GzipFile(fileobj=tar_buffer, mode="wb", mtime=0))
+                tar_handle = stack.enter_context(tarfile.open(mode="w|", fileobj=compressed))
+            else:
+                tar_handle = stack.enter_context(tarfile.open(mode=mode, fileobj=tar_buffer))
             for file_number in range(1, num_files + 1):
                 file_buffer = io.BytesIO()
                 filename = self.generator.pystr() + str(file_number)
