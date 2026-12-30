@@ -25,6 +25,8 @@ from unittest.mock import patch
 
 import pytest
 
+from freezegun import freeze_time
+
 from faker import Faker, exceptions
 from faker.contrib.pytest.plugin import DEFAULT_LOCALE, DEFAULT_SEED
 
@@ -392,6 +394,22 @@ class TestMiscProvider:
         img = PIL.Image.open(io.BytesIO(faker.image(size=(2, 2), image_format="tiff")))
         assert img.size == (2, 2)
         assert img.format == "TIFF"
+
+    @unittest.skipUnless(PIL, "requires the Python Image Library")
+    @pytest.mark.parametrize("image_format", ["pdf", "PDF", "png", "tiff"])
+    def test_seeded_image_is_independent_of_wall_clock(self, faker, image_format):
+        def generate(seed):
+            faker.seed_instance(seed)
+            return faker.image(size=(32, 32), image_format=image_format)
+
+        with freeze_time("2020-01-01 12:00:00"):
+            first = generate(1234)
+        with freeze_time("2025-06-15 20:10:12"):
+            second = generate(1234)
+            different_seed = generate(4321)
+
+        assert first == second
+        assert second != different_seed
 
     def test_image_no_pillow(self, faker):
         with patch.dict("sys.modules", {"PIL": None}):

@@ -6,6 +6,7 @@ import os
 import re
 import string
 import tarfile
+import time
 import uuid
 import zipfile
 
@@ -491,6 +492,7 @@ class Provider(BaseProvider):
         ``'jpeg'``, ``'pdf'`` or ``'png'`` (default). Note that some formats need present system libraries
         prior to building the Python Image Library.
         Refer to https://pillow.readthedocs.io/en/stable/handbook/image-file-formats.html for details.
+        If Faker is seeded, PDF metadata timestamps are fixed to make the file reproducible.
 
         The arguments ``hue`` and ``luminosity`` are the same as in the color provider and are simply forwarded to
         it to generate both the background and the shape colors. Therefore, you can ask for a "dark blue" image, etc.
@@ -513,7 +515,11 @@ class Provider(BaseProvider):
             outline=self.generator.color(hue=hue, luminosity=luminosity),
         )
         with io.BytesIO() as fobj:
-            image.save(fobj, format=image_format)
+            if self.generator._is_seeded and image_format.upper() == "PDF":
+                timestamp = time.gmtime(0)
+                image.save(fobj, format=image_format, creationDate=timestamp, modDate=timestamp)
+            else:
+                image.save(fobj, format=image_format)
             fobj.seek(0)
             return fobj.read()
 
