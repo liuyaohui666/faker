@@ -6,6 +6,7 @@ import json
 import os
 import re
 import string
+import sys
 import tarfile
 import uuid
 import zipfile
@@ -349,6 +350,7 @@ class Provider(BaseProvider):
         """Generate a bytes object containing a random valid zip archive file.
 
         If Faker is seeded, file timestamps are fixed to make the archive reproducible.
+        On Python 3.14 and newer, an explicitly set SOURCE_DATE_EPOCH is still honored.
 
         The number and sizes of files contained inside the resulting archive can be controlled
         using the following arguments:
@@ -404,8 +406,11 @@ class Provider(BaseProvider):
                     file_size = remaining_size
 
                 data = self.generator.binary(file_size)
-                if self.generator._is_seeded:
+                if self.generator._is_seeded and not (
+                    sys.version_info >= (3, 14) and os.environ.get("SOURCE_DATE_EPOCH")
+                ):
                     # ZipInfo uses the ZIP epoch rather than the current wall clock.
+                    # Preserve the standard library's explicit epoch support on Python 3.14+.
                     zip_handle.writestr(zipfile.ZipInfo(filename), data, compress_type=compression_)
                 else:
                     zip_handle.writestr(filename, data)

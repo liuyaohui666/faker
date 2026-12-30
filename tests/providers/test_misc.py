@@ -4,6 +4,7 @@ import io
 import itertools
 import json
 import re
+import sys
 import tarfile
 import unittest
 import uuid
@@ -281,7 +282,9 @@ class TestMiscProvider:
             ("tar", "xz"),
         ],
     )
-    def test_seeded_archive_is_independent_of_wall_clock(self, faker, provider, compression):
+    def test_seeded_archive_is_independent_of_wall_clock(self, faker, monkeypatch, provider, compression):
+        monkeypatch.delenv("SOURCE_DATE_EPOCH", raising=False)
+
         def archive(seed=1234):
             faker.seed_instance(seed)
             return getattr(faker, provider)(
@@ -299,6 +302,14 @@ class TestMiscProvider:
 
         assert first == second
         assert second != different_seed
+
+    def test_seeded_zip_preserves_explicit_source_date_epoch_on_supported_python(self, faker, monkeypatch):
+        monkeypatch.setenv("SOURCE_DATE_EPOCH", "1577836800")
+        faker.seed_instance(1234)
+        archive = faker.zip(uncompressed_size=64, num_files=2, min_file_size=16)
+        with zipfile.ZipFile(io.BytesIO(archive), "r") as zip_handle:
+            expected = (2020, 1, 1, 0, 0, 0) if sys.version_info >= (3, 14) else (1980, 1, 1, 0, 0, 0)
+            assert all(info.date_time == expected for info in zip_handle.infolist())
 
     def test_tar_invalid_file(self, faker):
         with pytest.raises(ValueError):
