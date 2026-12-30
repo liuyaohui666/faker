@@ -396,6 +396,12 @@ class TestMiscProvider:
         assert img.format == "TIFF"
 
     @unittest.skipUnless(PIL, "requires the Python Image Library")
+    def test_seeded_image_invalid_none_format_preserves_pillow_exception(self, faker):
+        faker.seed_instance(1234)
+        with pytest.raises(ValueError):
+            faker.image(size=(32, 32), image_format=None)
+
+    @unittest.skipUnless(PIL, "requires the Python Image Library")
     @pytest.mark.parametrize("image_format", ["pdf", "PDF", "png", "tiff"])
     def test_seeded_image_is_independent_of_wall_clock(self, faker, image_format):
         def generate(seed):

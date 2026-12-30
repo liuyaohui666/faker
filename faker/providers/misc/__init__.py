@@ -515,7 +515,7 @@ class Provider(BaseProvider):
             outline=self.generator.color(hue=hue, luminosity=luminosity),
         )
         with io.BytesIO() as fobj:
-            if self.generator._is_seeded and image_format.upper() == "PDF":
+            if self.generator._is_seeded and isinstance(image_format, str) and image_format.upper() == "PDF":
                 timestamp = time.gmtime(0)
                 image.save(fobj, format=image_format, creationDate=timestamp, modDate=timestamp)
             else:
