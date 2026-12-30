@@ -12,7 +12,7 @@ import zipfile
 
 from contextlib import ExitStack
 from json import JSONEncoder
-from typing import Any, Callable, Dict, List, Literal, Optional, Sequence, Set, Tuple, Type, Union, overload
+from typing import IO, Any, Callable, Dict, List, Literal, Optional, Sequence, Set, Tuple, Type, Union, cast, overload
 
 from faker.exceptions import UnsupportedFeature
 
@@ -467,7 +467,7 @@ class Provider(BaseProvider):
             if mode == "w|gz" and self.generator._is_seeded:
                 # tarfile's stream gzip writer always uses the current wall clock.
                 compressed = stack.enter_context(gzip.GzipFile(fileobj=tar_buffer, mode="wb", mtime=0))
-                tar_handle = stack.enter_context(tarfile.open(mode="w|", fileobj=compressed))
+                tar_handle = stack.enter_context(tarfile.open(mode="w|", fileobj=cast(IO[bytes], compressed)))
             else:
                 tar_handle = stack.enter_context(tarfile.open(mode=mode, fileobj=tar_buffer))
             for file_number in range(1, num_files + 1):
